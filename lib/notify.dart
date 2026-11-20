@@ -81,8 +81,6 @@ Future<void> scheduleNote(NoteData n) async {
       when,
       details,
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
       matchDateTimeComponents: match,
     );
   } catch (_) {}
