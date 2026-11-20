@@ -1,11 +1,12 @@
 name: bourd
 description: Detective board to-do app
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 environment:
   sdk: '>=3.0.0 <5.0.0'
 dependencies:
   flutter:
     sdk: flutter
+  shared_preferences: ^2.2.0
 flutter:
   uses-material-design: true
