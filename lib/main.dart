@@ -8,7 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-part 'board.dart';
+part 'boardview.dart';
+part 'home.dart';
 part 'notify.dart';
 part 'widgets.dart';
 
@@ -92,6 +93,38 @@ class NoteData {
       );
 }
 
+class BoardData {
+  String id;
+  String name;
+  List<NoteData> notes;
+  List<List<String>> links;
+  BoardData({
+    required this.id,
+    required this.name,
+    List<NoteData>? notes,
+    List<List<String>>? links,
+  })  : notes = notes ?? [],
+        links = links ?? [];
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'notes': notes.map((n) => n.toJson()).toList(),
+        'links': links,
+      };
+
+  factory BoardData.fromJson(Map<String, dynamic> j) => BoardData(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        notes: (j['notes'] as List)
+            .map((e) => NoteData.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        links: (j['links'] as List)
+            .map((e) => (e as List).map((x) => x as String).toList())
+            .toList(),
+      );
+}
+
 String whenLabel(NoteData n) {
   final t = fmtTime(n.when);
   switch (n.repeat) {
@@ -137,7 +170,7 @@ class BoardApp extends StatelessWidget {
       ),
       builder: (context, child) =>
           Directionality(textDirection: TextDirection.rtl, child: child!),
-      home: const BoardScreen(),
+      home: const HomeScreen(),
     );
   }
 }
