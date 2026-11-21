@@ -24,8 +24,8 @@ class _BoardViewState extends State<BoardView> {
   List<NoteData> get notes => widget.board.notes;
   List<List<String>> get links => widget.board.links;
 
-  double wOf(NoteData n) => noteW * n.scale;
-  double hOf(NoteData n) => (n.shape == 'round' ? 150.0 : noteH) * n.scale;
+  double wOf(NoteData n) => shapeW(n.shape) * n.scale;
+  double hOf(NoteData n) => shapeH(n.shape) * n.scale;
 
   void fit(NoteData n) {
     n.x = n.x.clamp(0.0, math.max(0.0, cork.width - wOf(n))).toDouble();
@@ -60,6 +60,7 @@ class _BoardViewState extends State<BoardView> {
           n.repeat = r.repeat;
           n.shape = r.shape;
           n.color = r.color;
+          n.hasTime = r.hasTime;
           fit(n);
         });
         save();
