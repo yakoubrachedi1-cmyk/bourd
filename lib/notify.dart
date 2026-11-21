@@ -72,6 +72,8 @@ Future<void> scheduleNote(NoteData n) async {
         channelDescription: 'تذكير بالمهام في وقتها',
         importance: Importance.max,
         priority: Priority.high,
+        icon: 'ic_notif',
+        color: Color(0xFF8B5A2B),
       ),
     );
     await notifPlugin.zonedSchedule(
