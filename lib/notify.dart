@@ -4,8 +4,22 @@ final FlutterLocalNotificationsPlugin notifPlugin =
     FlutterLocalNotificationsPlugin();
 bool notifReady = false;
 
-int notifId(String id) =>
-    int.tryParse(id.length > 9 ? id.substring(id.length - 9) : id) ?? 1;
+const NotificationDetails kNotifDetails = NotificationDetails(
+  android: AndroidNotificationDetails(
+    'bourd_tasks',
+    'تذكيرات المهام',
+    channelDescription: 'تذكير بالمهام في وقتها',
+    importance: Importance.max,
+    priority: Priority.high,
+    icon: 'ic_notif',
+    color: Color(0xFF8B5A2B),
+  ),
+);
+
+int noteBase(String id) {
+  final s = id.length > 6 ? id.substring(id.length - 6) : id;
+  return int.tryParse(s) ?? 1;
+}
 
 Future<void> initNotifications() async {
   if (notifReady) return;
@@ -16,7 +30,7 @@ Future<void> initNotifications() async {
       final String name = info is String ? info : info.identifier as String;
       tz.setLocalLocation(tz.getLocation(name));
     } catch (_) {}
-    const settings = InitializationSettings( 
+    const settings = InitializationSettings(
       android: AndroidInitializationSettings('ic_notif'),
     );
     await notifPlugin.initialize(settings);
@@ -27,10 +41,12 @@ Future<void> initNotifications() async {
   } catch (_) {}
 }
 
+tz.TZDateTime tzOf(DateTime d) => tz.TZDateTime.from(d, tz.local);
+
 tz.TZDateTime nextFire(NoteData n) {
   final now = tz.TZDateTime.now(tz.local);
   final w = n.when;
-  var t = tz.TZDateTime.from(w, tz.local);
+  var t = tzOf(w);
   if (n.repeat == 'once' || t.isAfter(now)) return t;
   if (n.repeat == 'daily') {
     t = tz.TZDateTime(tz.local, now.year, now.month, now.day, w.hour, w.minute);
@@ -50,47 +66,95 @@ tz.TZDateTime nextFire(NoteData n) {
   return t;
 }
 
+tz.TZDateTime nextWeekday(DateTime w, int weekday) {
+  final now = tz.TZDateTime.now(tz.local);
+  var t = tz.TZDateTime(tz.local, now.year, now.month, now.day, w.hour, w.minute);
+  while (t.weekday != weekday || !t.isAfter(now)) {
+    t = t.add(const Duration(days: 1));
+  }
+  return t;
+}
+
 Future<void> scheduleNote(NoteData n) async {
   if (!notifReady) return;
   try {
-    await notifPlugin.cancel(notifId(n.id));
+    await cancelNote(n);
     if (n.done || !n.hasTime) return;
-    final when = nextFire(n);
-    if (!when.isAfter(tz.TZDateTime.now(tz.local))) return;
-    DateTimeComponents? match;
-    if (n.repeat == 'daily') {
-      match = DateTimeComponents.time;
-    } else if (n.repeat == 'weekly') {
-      match = DateTimeComponents.dayOfWeekAndTime;
-    } else if (n.repeat == 'monthly') {
-      match = DateTimeComponents.dayOfMonthAndTime;
+    final base = noteBase(n.id) * 1000;
+    final now = tz.TZDateTime.now(tz.local);
+    const head = 'قضية تحتاج تحرّكًا';
+
+    Future<void> schedNag(int slot, tz.TZDateTime t) async {
+      if (n.nag <= 0) return;
+      for (var k = 1; k <= 12; k++) {
+        await notifPlugin.zonedSchedule(
+          base + slot + k,
+          head,
+          n.title,
+          t.add(Duration(minutes: n.nag * k)),
+          kNotifDetails,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        );
+      }
     }
-    const details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        'bourd_tasks',
-        'تذكيرات المهام',
-        channelDescription: 'تذكير بالمهام في وقتها',
-        importance: Importance.max,
-        priority: Priority.high,
-        icon: 'ic_notif',
-        color: Color(0xFF8B5A2B),
-      ),
-    );
-    await notifPlugin.zonedSchedule(
-      notifId(n.id),
-      'قضية تحتاج تحرّكًا',
-      n.title,
-      when,
-      details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      matchDateTimeComponents: match,
-    );
+
+    final main = <MapEntry<int, tz.TZDateTime>>[];
+    DateTimeComponents? match;
+    if (n.repeat == 'days') {
+      for (final d in n.days) {
+        main.add(MapEntry(d, nextWeekday(n.when, d)));
+      }
+      match = DateTimeComponents.dayOfWeekAndTime;
+    } else {
+      main.add(MapEntry(0, nextFire(n)));
+      if (n.repeat == 'daily') {
+        match = DateTimeComponents.time;
+      } else if (n.repeat == 'weekly') {
+        match = DateTimeComponents.dayOfWeekAndTime;
+      } else if (n.repeat == 'monthly') {
+        match = DateTimeComponents.dayOfMonthAndTime;
+      }
+    }
+
+    tz.TZDateTime? first;
+    for (final e in main) {
+      if (!e.value.isAfter(now)) continue;
+      await notifPlugin.zonedSchedule(
+        base + e.key,
+        head,
+        n.title,
+        e.value,
+        kNotifDetails,
+        androidScheduleMode: AndroidScheduleMode.alarmClock,
+        matchDateTimeComponents: match,
+      );
+      if (first == null || e.value.isBefore(first)) first = e.value;
+    }
+    if (first != null) await schedNag(20, first);
+
+    for (var i = 0; i < n.extra.length && i < 10; i++) {
+      final t = tzOf(n.extra[i]);
+      if (!t.isAfter(now)) continue;
+      await notifPlugin.zonedSchedule(
+        base + 100 + i * 20,
+        head,
+        n.title,
+        t,
+        kNotifDetails,
+        androidScheduleMode: AndroidScheduleMode.alarmClock,
+      );
+      await schedNag(100 + i * 20, t);
+    }
   } catch (_) {}
 }
 
 Future<void> cancelNote(NoteData n) async {
   if (!notifReady) return;
   try {
-    await notifPlugin.cancel(notifId(n.id));
+    final base = noteBase(n.id);
+    final pending = await notifPlugin.pendingNotificationRequests();
+    for (final r in pending) {
+      if (r.id ~/ 1000 == base) await notifPlugin.cancel(r.id);
+    }
   } catch (_) {}
 }
