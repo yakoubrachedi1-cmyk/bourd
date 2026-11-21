@@ -249,7 +249,7 @@ class _BoardViewState extends State<BoardView> {
                                   horizontal: 12, vertical: 6),
                               color: const Color(0xFFF4EBD0),
                               child: Text(
-                                ar('المهام المفتوحة: $open'),
+                                ar('المهام المفتوحة: $open · بناء ${const String.fromEnvironment('BUILD', defaultValue: '0')}'),
                                 style: const TextStyle(color: kInk, fontSize: 13),
                               ),
                             ),
