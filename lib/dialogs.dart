@@ -15,7 +15,7 @@ Future<String?> showNoteActions(
         return Dialog(
           backgroundColor: kPaper,
           insetPadding:
-              const EdgeInsets.symmetric(horizontal: 150, vertical: 16),
+              const EdgeInsets.symmetric(horizontal: 120, vertical: 16),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -51,7 +51,16 @@ Future<String?> showNoteActions(
                         onTap: () => Navigator.pop(ctx, 'done'),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ActionBtn(
+                        icon: Icons.edit_outlined,
+                        label: 'تعديل',
+                        color: const Color(0xFF3B4A55),
+                        onTap: () => Navigator.pop(ctx, 'edit'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: ActionBtn(
                         icon: Icons.delete_outline,
@@ -122,12 +131,12 @@ class ActionBtn extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, color: Colors.white),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Text(
                 label,
                 style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.bold),
               ),
             ],
