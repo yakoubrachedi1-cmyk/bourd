@@ -18,14 +18,29 @@ class _BoardViewState extends State<BoardView> {
   static const double noteW = 150;
   static const double noteH = 125;
   String? linkFrom;
+  Cord? selCord;
   Size cork = Size.zero;
   double startScale = 1;
+  bool drawMode = false;
+  String tool = 'free';
+  int rgb = 0x2A2118;
+  double pw = 4;
+  double po = 1;
+  Stroke? live;
 
   List<NoteData> get notes => widget.board.notes;
-  List<List<String>> get links => widget.board.links;
+  List<Cord> get links => widget.board.links;
+  List<Stroke> get strokes => widget.board.strokes;
 
   double wOf(NoteData n) => shapeW(n.shape) * n.scale;
   double hOf(NoteData n) => shapeH(n.shape) * n.scale;
+
+  NoteData? noteById(String id) {
+    for (final n in notes) {
+      if (n.id == id) return n;
+    }
+    return null;
+  }
 
   void fit(NoteData n) {
     n.x = n.x.clamp(0.0, math.max(0.0, cork.width - wOf(n))).toDouble();
@@ -34,9 +49,16 @@ class _BoardViewState extends State<BoardView> {
 
   Future<void> save() => widget.onChanged();
 
+  Offset anchor(Cord l, NoteData n, bool first) {
+    final ax = first ? l.ax : l.bx;
+    final ay = first ? l.ay : l.by;
+    return Offset(n.x + (ax ?? shapeW(n.shape) / 2) * n.scale,
+        n.y + (ay ?? 2.0) * n.scale);
+  }
+
   Future<void> addNote() async {
-    final r = await showDialog<NoteData>(
-        context: context, builder: (_) => const NoteDialog());
+    final r = await Navigator.of(context).push<NoteData>(
+        MaterialPageRoute(builder: (_) => const NoteEditor()));
     if (r == null || !mounted) return;
     final rnd = math.Random();
     r.x = 30 + rnd.nextDouble() * math.max(0.0, cork.width - noteW - 60);
@@ -50,9 +72,9 @@ class _BoardViewState extends State<BoardView> {
     final a = await showNoteActions(context, n, () => setState(() => fit(n)));
     if (!mounted) return;
     save();
-     if (a == 'edit') {
-      final r = await showDialog<NoteData>(
-          context: context, builder: (_) => NoteDialog(initial: n));
+    if (a == 'edit') {
+      final r = await Navigator.of(context).push<NoteData>(
+          MaterialPageRoute(builder: (_) => NoteEditor(initial: n)));
       if (r != null && mounted) {
         setState(() {
           n.title = r.title;
@@ -61,6 +83,12 @@ class _BoardViewState extends State<BoardView> {
           n.shape = r.shape;
           n.color = r.color;
           n.hasTime = r.hasTime;
+          n.days = r.days;
+          n.extra = r.extra;
+          n.nag = r.nag;
+          n.kind = r.kind;
+          n.items = r.items;
+          n.done = r.done;
           fit(n);
         });
         save();
@@ -69,27 +97,48 @@ class _BoardViewState extends State<BoardView> {
       return;
     }
     if (a == 'done') {
-      setState(() => n.done = !n.done);
+      final v = !n.done;
+      setState(() {
+        if (n.kind == 'check') {
+          for (final it in n.items) {
+            it.done = v;
+          }
+        }
+        n.done = v;
+      });
       save();
       scheduleNote(n);
     } else if (a == 'delete') {
       setState(() {
         notes.remove(n);
-        links.removeWhere((l) => l.contains(n.id));
+        links.removeWhere((l) => l.has(n.id));
+        selCord = null;
       });
       save();
       cancelNote(n);
     }
   }
 
+  void toggleItem(NoteData n, int i) {
+    setState(() {
+      n.items[i].done = !n.items[i].done;
+      n.done = n.items.isNotEmpty && n.items.every((e) => e.done);
+    });
+    save();
+    scheduleNote(n);
+  }
+
   void toggleLink(String a, String b) {
     final i = links.indexWhere(
-        (l) => (l[0] == a && l[1] == b) || (l[0] == b && l[1] == a));
+        (l) => (l.a == a && l.b == b) || (l.a == b && l.b == a));
     setState(() {
       if (i >= 0) {
         links.removeAt(i);
+        selCord = null;
       } else {
-        links.add([a, b]);
+        final l = Cord(a, b);
+        links.add(l);
+        selCord = l;
       }
     });
     save();
@@ -104,18 +153,162 @@ class _BoardViewState extends State<BoardView> {
     openNote(n);
   }
 
+  void onBgTap(Offset p) {
+    if (linkFrom != null) {
+      setState(() => linkFrom = null);
+      return;
+    }
+    Cord? best;
+    var bd = 16.0;
+    for (final l in links) {
+      final a = noteById(l.a);
+      final b = noteById(l.b);
+      if (a == null || b == null) continue;
+      final pa = anchor(l, a, true);
+      final pb = anchor(l, b, false);
+      for (var i = 0; i <= 24; i++) {
+        final d = (stringPoint(pa, pb, i / 24) - p).distance;
+        if (d < bd) {
+          bd = d;
+          best = l;
+        }
+      }
+    }
+    setState(() => selCord = best);
+  }
+
+  void moveAnchor(Cord l, bool first, Offset delta) {
+    final n = noteById(first ? l.a : l.b);
+    if (n == null) return;
+    final w = shapeW(n.shape);
+    final h = shapeH(n.shape);
+    final cx = (first ? l.ax : l.bx) ?? w / 2;
+    final cy = (first ? l.ay : l.by) ?? 2.0;
+    final nx = (cx + delta.dx / n.scale).clamp(-12.0, w + 12.0).toDouble();
+    final ny = (cy + delta.dy / n.scale).clamp(-12.0, h + 12.0).toDouble();
+    setState(() {
+      if (first) {
+        l.ax = nx;
+        l.ay = ny;
+      } else {
+        l.bx = nx;
+        l.by = ny;
+      }
+    });
+  }
+
+  void cycleColor(Cord l) {
+    final i = kStringColors.indexOf(l.color);
+    setState(() => l.color = kStringColors[(i + 1) % kStringColors.length]);
+    save();
+  }
+
+  void resetAnchors(Cord l) {
+    setState(() {
+      l.ax = null;
+      l.ay = null;
+      l.bx = null;
+      l.by = null;
+    });
+    save();
+  }
+
+  void deleteCord(Cord l) {
+    setState(() {
+      links.remove(l);
+      selCord = null;
+    });
+    save();
+  }
+
+  void drawStart(Offset p) {
+    if (tool == 'erase') {
+      eraseAt(p);
+      return;
+    }
+    setState(() => live = Stroke(tool, rgb, po, pw, [p]));
+  }
+
+  void drawMove(Offset p) {
+    if (tool == 'erase') {
+      eraseAt(p);
+      return;
+    }
+    final s = live;
+    if (s == null) return;
+    setState(() {
+      if (tool == 'free') {
+        if ((p - s.pts.last).distance > 2) s.pts.add(p);
+      } else {
+        s.pts = [s.pts.first, p];
+      }
+    });
+  }
+
+  void drawEnd() {
+    final s = live;
+    if (s != null) {
+      setState(() {
+        strokes.add(s);
+        live = null;
+      });
+      save();
+    }
+  }
+
+  void eraseAt(Offset p) {
+    final before = strokes.length;
+    strokes.removeWhere((s) => strokeNear(s, p, 14));
+    if (strokes.length != before) {
+      setState(() {});
+      save();
+    }
+  }
+
+  Widget handle(Cord l, bool first, Offset p) => Positioned(
+        left: p.dx - 20,
+        top: p.dy - 20,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanUpdate: (d) => moveAnchor(l, first, d.delta),
+          onPanEnd: (_) => save(),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Center(
+              child: Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF1E6BB8),
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final byId = {for (final n in notes) n.id: n};
-    final pairs = <List<Offset>>[];
+    final specs = <StringSpec>[];
     for (final l in links) {
-      final a = byId[l[0]];
-      final b = byId[l[1]];
+      final a = noteById(l.a);
+      final b = noteById(l.b);
       if (a != null && b != null) {
-        pairs.add([
-          Offset(a.x + wOf(a) / 2, a.y + 2),
-          Offset(b.x + wOf(b) / 2, b.y + 2),
-        ]);
+        specs.add(StringSpec(anchor(l, a, true), anchor(l, b, false),
+            Color(l.color), identical(l, selCord)));
+      }
+    }
+    final handles = <Widget>[];
+    final sel = selCord;
+    if (sel != null && !drawMode) {
+      final a = noteById(sel.a);
+      final b = noteById(sel.b);
+      if (a != null && b != null) {
+        handles.add(handle(sel, true, anchor(sel, a, true)));
+        handles.add(handle(sel, false, anchor(sel, b, false)));
       }
     }
     final open = notes.where((n) => !n.done).length;
@@ -162,18 +355,20 @@ class _BoardViewState extends State<BoardView> {
                     return Stack(
                       children: [
                         Positioned.fill(
-                          child: IgnorePointer(
-                            child: CustomPaint(painter: StringPainter(pairs)),
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTapUp: (d) => onBgTap(d.localPosition),
                           ),
                         ),
                         Positioned.fill(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              if (linkFrom != null) {
-                                setState(() => linkFrom = null);
-                              }
-                            },
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                                painter: StrokePainter(strokes, live)),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(painter: StringPainter(specs)),
                           ),
                         ),
                         for (final n in notes)
@@ -202,12 +397,16 @@ class _BoardViewState extends State<BoardView> {
                                 width: wOf(n),
                                 child: FittedBox(
                                   child: NoteCard(
-                                      n: n, linking: linkFrom == n.id),
+                                    n: n,
+                                    linking: linkFrom == n.id,
+                                    onCheck: (i) => toggleItem(n, i),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        if (notes.length < 2)
+                        ...handles,
+                        if (!drawMode && notes.length < 2)
                           Positioned(
                             left: 90,
                             right: 90,
@@ -216,13 +415,13 @@ class _BoardViewState extends State<BoardView> {
                               child: Text(
                                 notes.isEmpty
                                     ? 'اضغط + لتعليق أول قضية. اضغط مطولًا على بطاقة لربطها بخيط مع بطاقة أخرى.'
-                                    : 'اضغط مطولًا على بطاقة ثم اضغط بطاقة أخرى لربطهما بخيط أحمر.',
+                                    : 'اضغط مطولًا على بطاقة ثم اضغط بطاقة أخرى لربطهما بخيط. واضغط على الخيط لتحريك طرفيه.',
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(color: kInk, fontSize: 14),
                               ),
                             ),
                           ),
-                        if (linkFrom != null)
+                        if (!drawMode && linkFrom != null)
                           Positioned(
                             top: 16,
                             left: 0,
@@ -241,40 +440,153 @@ class _BoardViewState extends State<BoardView> {
                               ),
                             ),
                           ),
-                        Positioned(
-                          right: 14,
-                          bottom: 14,
-                          child: IgnorePointer(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 6),
-                              color: const Color(0xFFF4EBD0),
-                              child: Text(
-                                ar('المهام المفتوحة: $open · بناء ${const String.fromEnvironment('BUILD', defaultValue: '0')}'),
-                                style: const TextStyle(color: kInk, fontSize: 13),
+                        if (!drawMode && sel != null && linkFrom == null)
+                          Positioned(
+                            top: 12,
+                            left: 0,
+                            right: 0,
+                            child: Center(
+                              child: Material(
+                                color: kPaper,
+                                elevation: 4,
+                                borderRadius: BorderRadius.circular(12),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'لون الخيط',
+                                      onPressed: () => cycleColor(sel),
+                                      icon: Icon(Icons.palette_outlined,
+                                          color: Color(sel.color)),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'إعادة الطرفين',
+                                      onPressed: () => resetAnchors(sel),
+                                      icon: const Icon(Icons.restart_alt,
+                                          color: kInk),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'حذف الخيط',
+                                      onPressed: () => deleteCord(sel),
+                                      icon: const Icon(Icons.delete_outline,
+                                          color: kRed),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'تم',
+                                      onPressed: () =>
+                                          setState(() => selCord = null),
+                                      icon: const Icon(Icons.check, color: kInk),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                        if (!drawMode)
+                          Positioned(
+                            right: 14,
+                            bottom: 14,
+                            child: IgnorePointer(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 6),
+                                color: const Color(0xFFF4EBD0),
+                                child: Text(
+                                  ar('المهام المفتوحة: $open · بناء ${const String.fromEnvironment('BUILD', defaultValue: '0')}'),
+                                  style: const TextStyle(color: kInk, fontSize: 13),
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (drawMode)
+                          Positioned.fill(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onPanStart: (d) => drawStart(d.localPosition),
+                              onPanUpdate: (d) => drawMove(d.localPosition),
+                              onPanEnd: (_) => drawEnd(),
+                              onTapUp: (d) {
+                                if (tool == 'erase') eraseAt(d.localPosition);
+                              },
+                            ),
+                          ),
+                        if (drawMode)
+                          Positioned(
+                            top: 8,
+                            left: 8,
+                            right: 8,
+                            child: Center(
+                              child: DrawBar(
+                                tool: tool,
+                                rgb: rgb,
+                                width: pw,
+                                opacity: po,
+                                onTool: (t) => setState(() => tool = t),
+                                onColor: (c) => setState(() => rgb = c),
+                                onWidth: (v) => setState(() => pw = v),
+                                onOpacity: (v) => setState(() => po = v),
+                                onUndo: () {
+                                  if (strokes.isNotEmpty) {
+                                    setState(() => strokes.removeLast());
+                                    save();
+                                  }
+                                },
+                              ),
+                            ),
+                          ),
+                        if (!drawMode)
+                          Positioned(
+                            left: 16,
+                            bottom: 16,
+                            child: Semantics(
+                              label: 'إضافة مهمة جديدة',
+                              button: true,
+                              child: Material(
+                                color: kRed,
+                                elevation: 4,
+                                shape: const CircleBorder(
+                                    side: BorderSide(color: kPaper, width: 3)),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: addNote,
+                                  child: const SizedBox(
+                                    width: 56,
+                                    height: 56,
+                                    child: Icon(Icons.add,
+                                        color: Colors.white, size: 30),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         Positioned(
-                          left: 16,
-                          bottom: 16,
+                          left: drawMode ? 16 : 84,
+                          bottom: drawMode ? 16 : 22,
                           child: Semantics(
-                            label: 'إضافة مهمة جديدة',
+                            label: 'الرسم على اللوحة',
                             button: true,
                             child: Material(
-                              color: kRed,
+                              color: drawMode
+                                  ? const Color(0xFF1E6BB8)
+                                  : const Color(0xFF3B4A55),
                               elevation: 4,
                               shape: const CircleBorder(
-                                  side: BorderSide(color: kPaper, width: 3)),
+                                  side: BorderSide(color: kPaper, width: 2)),
                               child: InkWell(
                                 customBorder: const CircleBorder(),
-                                onTap: addNote,
-                                child: const SizedBox(
-                                  width: 56,
-                                  height: 56,
-                                  child: Icon(Icons.add,
-                                      color: Colors.white, size: 30),
+                                onTap: () => setState(() {
+                                  drawMode = !drawMode;
+                                  selCord = null;
+                                  linkFrom = null;
+                                  live = null;
+                                }),
+                                child: SizedBox(
+                                  width: 44,
+                                  height: 44,
+                                  child: Icon(
+                                    drawMode ? Icons.check : Icons.draw,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
                             ),
@@ -339,3 +651,4 @@ class _BoardViewState extends State<BoardView> {
     );
   }
 }
+      
