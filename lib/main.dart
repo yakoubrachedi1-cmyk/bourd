@@ -12,6 +12,7 @@ part 'boardview.dart';
 part 'dialogs.dart';
 part 'home.dart';
 part 'model.dart';
+part 'notedialog.dart';
 part 'notify.dart';
 part 'widgets.dart';
 
