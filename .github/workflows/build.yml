@@ -1,4 +1,4 @@
-name: Build APK
+na: Build APK
 on:
   push:
     branches: [main]
