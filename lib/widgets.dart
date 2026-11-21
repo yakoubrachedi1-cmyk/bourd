@@ -1,6 +1,17 @@
 part of 'main.dart';
 
-const kShapes = ['paper', 'fold', 'index', 'ticket', 'round'];
+const kShapes = [
+  'paper',
+  'fold',
+  'index',
+  'ticket',
+  'wide',
+  'square',
+  'round',
+  'diamond',
+  'heart',
+  'star',
+];
 
 const kNoteColors = [
   Color(0xFFF4EBD0),
@@ -20,10 +31,73 @@ String shapeName(String s) {
       return 'بطاقة مخطّطة';
     case 'ticket':
       return 'تذكرة';
+    case 'wide':
+      return 'مستطيل';
+    case 'square':
+      return 'مربع';
     case 'round':
-      return 'دائرية';
+      return 'دائرة';
+    case 'diamond':
+      return 'معيّن';
+    case 'heart':
+      return 'قلب';
+    case 'star':
+      return 'نجمة';
     default:
       return 'ورقة';
+  }
+}
+
+double shapeW(String s) {
+  switch (s) {
+    case 'wide':
+      return 210;
+    case 'square':
+      return 140;
+    case 'diamond':
+      return 160;
+    case 'heart':
+      return 160;
+    case 'star':
+      return 190;
+    default:
+      return 150;
+  }
+}
+
+double? shapeFixedH(String s) {
+  switch (s) {
+    case 'square':
+      return 140;
+    case 'round':
+      return 150;
+    case 'diamond':
+      return 160;
+    case 'heart':
+      return 150;
+    case 'star':
+      return 190;
+    default:
+      return null;
+  }
+}
+
+double shapeH(String s) => shapeFixedH(s) ?? (s == 'wide' ? 95.0 : 125.0);
+
+EdgeInsets shapePad(String s) {
+  switch (s) {
+    case 'square':
+      return const EdgeInsets.fromLTRB(14, 18, 14, 14);
+    case 'round':
+      return const EdgeInsets.all(22);
+    case 'diamond':
+      return const EdgeInsets.symmetric(horizontal: 32, vertical: 48);
+    case 'heart':
+      return const EdgeInsets.fromLTRB(38, 44, 38, 38);
+    case 'star':
+      return const EdgeInsets.fromLTRB(56, 66, 56, 40);
+    default:
+      return const EdgeInsets.all(12);
   }
 }
 
@@ -90,6 +164,42 @@ class ShapeClipper extends CustomClipper<Path> {
       p.close();
     } else if (shape == 'round') {
       p.addOval(Rect.fromLTWH(0, 0, w, h));
+    } else if (shape == 'diamond') {
+      p.moveTo(w / 2, 0);
+      p.lineTo(w, h / 2);
+      p.lineTo(w / 2, h);
+      p.lineTo(0, h / 2);
+      p.close();
+    } else if (shape == 'star') {
+      final big = math.min(w / 1.902, h / 1.809);
+      final small = big * 0.5;
+      final cx = w / 2;
+      final cy = (h - 1.809 * big) / 2 + big;
+      for (var i = 0; i < 10; i++) {
+        final a = -math.pi / 2 + i * math.pi / 5;
+        final rad = i.isEven ? big : small;
+        final x = cx + rad * math.cos(a);
+        final y = cy + rad * math.sin(a);
+        if (i == 0) {
+          p.moveTo(x, y);
+        } else {
+          p.lineTo(x, y);
+        }
+      }
+      p.close();
+    } else if (shape == 'heart') {
+      double px(double x) => (x - 2) / 20 * w;
+      double py(double y) => (y - 3) / 18.35 * h;
+      p.moveTo(px(12), py(21.35));
+      p.lineTo(px(10.55), py(20.03));
+      p.cubicTo(px(5.4), py(15.36), px(2), py(12.28), px(2), py(8.5));
+      p.cubicTo(px(2), py(5.42), px(4.42), py(3), px(7.5), py(3));
+      p.cubicTo(px(9.24), py(3), px(10.91), py(3.81), px(12), py(5.09));
+      p.cubicTo(px(13.09), py(3.81), px(14.76), py(3), px(16.5), py(3));
+      p.cubicTo(px(19.58), py(3), px(22), py(5.42), px(22), py(8.5));
+      p.cubicTo(px(22), py(12.28), px(18.6), py(15.36), px(13.45), py(20.04));
+      p.lineTo(px(12), py(21.35));
+      p.close();
     } else {
       p.addRect(Rect.fromLTWH(0, 0, w, h));
     }
@@ -157,12 +267,15 @@ class NoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final angle = ((n.id.hashCode % 7) - 3) * 0.012;
     final paper = n.paper;
-    final round = n.shape == 'round';
-    final side = n.shape == 'ticket' ? 18.0 : 12.0;
-    final top = n.shape == 'index' ? 24.0 : 20.0;
-    final bottom = n.shape == 'fold' ? 20.0 : 12.0;
-    final align = round ? CrossAxisAlignment.center : CrossAxisAlignment.start;
-    final tAlign = round ? TextAlign.center : TextAlign.start;
+    final s = n.shape;
+    final w = shapeW(s);
+    final fh = shapeFixedH(s);
+    final fancy = s == 'diamond' || s == 'heart' || s == 'star';
+    final center = s == 'round' || fancy;
+    final align = center ? CrossAxisAlignment.center : CrossAxisAlignment.start;
+    final tAlign = center ? TextAlign.center : TextAlign.start;
+    final label = whenLabel(n);
+    final titleSize = fancy ? 14.0 : (n.hasTime ? 17.0 : 19.0);
 
     final column = Opacity(
       opacity: n.done ? 0.6 : 1,
@@ -170,58 +283,81 @@ class NoteCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: align,
         children: [
-          Text(whenLabel(n),
+          if (label.isNotEmpty && s != 'star') ...[
+            Text(
+              label,
               textAlign: tAlign,
-              style: const TextStyle(
-                  fontSize: 12,
+              style: TextStyle(
+                  fontSize: fancy ? 10.5 : 12,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF7A2A1E))),
-          const SizedBox(height: 4),
+                  color: const Color(0xFF7A2A1E)),
+            ),
+            const SizedBox(height: 4),
+          ],
           Text(
             n.title,
-            maxLines: 2,
+            maxLines: s == 'star' ? 3 : 2,
             overflow: TextOverflow.ellipsis,
             textAlign: tAlign,
             style: TextStyle(
-              fontSize: 17,
+              fontSize: titleSize,
               fontWeight: FontWeight.bold,
               color: kInk,
               decoration:
                   n.done ? TextDecoration.lineThrough : TextDecoration.none,
             ),
           ),
-          const SizedBox(height: 6),
-          Text(repeatName(n.repeat),
+          if (n.hasTime && !fancy) ...[
+            const SizedBox(height: 6),
+            Text(
+              repeatName(n.repeat),
               textAlign: tAlign,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF5A4630))),
+              style: const TextStyle(fontSize: 12, color: Color(0xFF5A4630)),
+            ),
+          ],
         ],
       ),
     );
 
-    final content = round
-        ? SizedBox(
-            width: 150,
-            height: 150,
-            child: Padding(
-              padding: const EdgeInsets.all(22),
-              child: Center(child: column),
+    final Widget content;
+    if (fh == null) {
+      final side = s == 'ticket' ? 18.0 : 12.0;
+      final top = s == 'index' ? 24.0 : 20.0;
+      final bottom = s == 'fold' ? 20.0 : 12.0;
+      content = Container(
+        width: w,
+        padding: EdgeInsets.fromLTRB(side, top, side, bottom),
+        child: column,
+      );
+    } else {
+      final pad = shapePad(s);
+      content = SizedBox(
+        width: w,
+        height: fh,
+        child: Padding(
+          padding: pad,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: w - pad.horizontal),
+                child: column,
+              ),
             ),
-          )
-        : Container(
-            width: 150,
-            padding: EdgeInsets.fromLTRB(side, top, side, bottom),
-            child: column,
-          );
+          ),
+        ),
+      );
+    }
 
     return Transform.rotate(
       angle: angle,
       child: SizedBox(
-        width: 150,
+        width: w,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             PhysicalShape(
-              clipper: ShapeClipper(n.shape),
+              clipper: ShapeClipper(s),
               elevation: 5,
               color: paper,
               shadowColor: Colors.black,
@@ -229,7 +365,7 @@ class NoteCard extends StatelessWidget {
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: CustomPaint(painter: DecoPainter(n.shape, paper)),
+                    child: CustomPaint(painter: DecoPainter(s, paper)),
                   ),
                   content,
                 ],
@@ -237,7 +373,7 @@ class NoteCard extends StatelessWidget {
             ),
             Positioned(
               top: -6,
-              left: 67,
+              left: w / 2 - 8,
               child: Container(
                 width: 16,
                 height: 16,
@@ -257,8 +393,8 @@ class NoteCard extends StatelessWidget {
             ),
             if (n.done)
               Positioned(
-                left: round ? 40 : 10,
-                bottom: round ? 28 : 8,
+                left: fh != null ? w * 0.25 : 10,
+                bottom: fh != null ? 24 : 8,
                 child: Transform.rotate(
                   angle: -0.2,
                   child: Container(
