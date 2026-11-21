@@ -146,3 +146,184 @@ class ActionBtn extends StatelessWidget {
     );
   }
 }
+Future<String?> showBoardMenu(
+    BuildContext context, String name, bool canDelete) {
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => Dialog(
+      backgroundColor: kPaper,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 130, vertical: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 20, fontWeight: FontWeight.bold, color: kInk),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'اللوحة الحالية',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: Color(0xFF5A4630)),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: ActionBtn(
+                    icon: Icons.add_box_outlined,
+                    label: 'لوحة جديدة',
+                    color: const Color(0xFF2F5D3A),
+                    onTap: () => Navigator.pop(ctx, 'new'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ActionBtn(
+                    icon: Icons.edit_outlined,
+                    label: 'تسمية',
+                    color: const Color(0xFF3B4A55),
+                    onTap: () => Navigator.pop(ctx, 'rename'),
+                  ),
+                ),
+                if (canDelete) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ActionBtn(
+                      icon: Icons.delete_outline,
+                      label: 'حذف',
+                      color: kRed,
+                      onTap: () => Navigator.pop(ctx, 'delete'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<String?> showNameDialog(
+    BuildContext context, String title, String initial) {
+  final c = TextEditingController(text: initial);
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => Dialog(
+      backgroundColor: kPaper,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 150, vertical: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 20, fontWeight: FontWeight.bold, color: kInk),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: c,
+              autofocus: true,
+              style: const TextStyle(color: kInk, fontSize: 17),
+              decoration: const InputDecoration(
+                hintText: 'مثال: العمل',
+                filled: true,
+                fillColor: Color(0xFFF4EBD0),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: ActionBtn(
+                    icon: Icons.close,
+                    label: 'إلغاء',
+                    color: const Color(0xFF3B4A55),
+                    onTap: () => Navigator.pop(ctx),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ActionBtn(
+                    icon: Icons.check,
+                    label: 'حفظ',
+                    color: const Color(0xFF2F5D3A),
+                    onTap: () {
+                      final t = c.text.trim();
+                      if (t.isNotEmpty) Navigator.pop(ctx, t);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<bool?> showConfirmDialog(
+    BuildContext context, String title, String yes) {
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => Dialog(
+      backgroundColor: kPaper,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 150, vertical: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.bold, color: kInk),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: ActionBtn(
+                    icon: Icons.close,
+                    label: 'إلغاء',
+                    color: const Color(0xFF3B4A55),
+                    onTap: () => Navigator.pop(ctx, false),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ActionBtn(
+                    icon: Icons.delete_outline,
+                    label: yes,
+                    color: kRed,
+                    onTap: () => Navigator.pop(ctx, true),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
