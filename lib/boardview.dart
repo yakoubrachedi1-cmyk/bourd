@@ -19,9 +19,18 @@ class _BoardViewState extends State<BoardView> {
   static const double noteH = 125;
   String? linkFrom;
   Size cork = Size.zero;
+  double startScale = 1;
 
   List<NoteData> get notes => widget.board.notes;
   List<List<String>> get links => widget.board.links;
+
+  double wOf(NoteData n) => noteW * n.scale;
+  double hOf(NoteData n) => noteH * n.scale;
+
+  void fit(NoteData n) {
+    n.x = n.x.clamp(0.0, math.max(0.0, cork.width - wOf(n))).toDouble();
+    n.y = n.y.clamp(16.0, math.max(16.0, cork.height - hOf(n))).toDouble();
+  }
 
   Future<void> save() => widget.onChanged();
 
@@ -31,29 +40,16 @@ class _BoardViewState extends State<BoardView> {
     if (r == null || !mounted) return;
     final rnd = math.Random();
     r.x = 30 + rnd.nextDouble() * math.max(0.0, cork.width - noteW - 60);
-    r.y = 14 + rnd.nextDouble() * math.max(0.0, cork.height - noteH - 90);
+    r.y = 16 + rnd.nextDouble() * math.max(0.0, cork.height - noteH - 90);
     setState(() => notes.add(r));
     save();
     scheduleNote(r);
   }
 
   Future<void> openNote(NoteData n) async {
-    final a = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(n.title),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'done'),
-            child: Text(n.done ? 'إلغاء علامة تم' : 'وضع علامة تم'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'delete'),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
-    );
+    final a = await showNoteActions(context, n, () => setState(() => fit(n)));
+    if (!mounted) return;
+    save();
     if (a == 'done') {
       setState(() => n.done = !n.done);
       save();
@@ -99,23 +95,40 @@ class _BoardViewState extends State<BoardView> {
       final b = byId[l[1]];
       if (a != null && b != null) {
         pairs.add([
-          Offset(a.x + noteW / 2, a.y + 2),
-          Offset(b.x + noteW / 2, b.y + 2),
+          Offset(a.x + wOf(a) / 2, a.y + 2),
+          Offset(b.x + wOf(b) / 2, b.y + 2),
         ]);
       }
     }
     final open = notes.where((n) => !n.done).length;
 
     return Padding(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
       child: Stack(
         children: [
           Positioned.fill(
             child: Container(
-              padding: const EdgeInsets.all(26),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: kWood,
-                borderRadius: BorderRadius.circular(14),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFF7A4E28),
+                    Color(0xFF4A2E16),
+                    Color(0xFF63401F),
+                  ],
+                  stops: [0.0, 0.55, 1.0],
+                ),
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x80000000),
+                    blurRadius: 34,
+                    spreadRadius: -2,
+                    offset: Offset(0, 16),
+                  ),
+                ],
               ),
               child: Container(
                 decoration: BoxDecoration(
@@ -155,16 +168,25 @@ class _BoardViewState extends State<BoardView> {
                                 HapticFeedback.mediumImpact();
                                 setState(() => linkFrom = n.id);
                               },
-                              onPanUpdate: (d) => setState(() {
-                                n.x = (n.x + d.delta.dx)
-                                    .clamp(0.0, math.max(0.0, cork.width - noteW))
-                                    .toDouble();
-                                n.y = (n.y + d.delta.dy)
-                                    .clamp(12.0, math.max(12.0, cork.height - noteH))
-                                    .toDouble();
+                              onScaleStart: (_) => startScale = n.scale,
+                              onScaleUpdate: (d) => setState(() {
+                                if (d.pointerCount > 1) {
+                                  n.scale = (startScale * d.scale)
+                                      .clamp(0.7, 1.8)
+                                      .toDouble();
+                                }
+                                n.x += d.focalPointDelta.dx;
+                                n.y += d.focalPointDelta.dy;
+                                fit(n);
                               }),
-                              onPanEnd: (_) => save(),
-                              child: NoteCard(n: n, linking: linkFrom == n.id),
+                              onScaleEnd: (_) => save(),
+                              child: SizedBox(
+                                width: wOf(n),
+                                child: FittedBox(
+                                  child: NoteCard(
+                                      n: n, linking: linkFrom == n.id),
+                                ),
+                              ),
                             ),
                           ),
                         if (notes.length < 2)
@@ -184,7 +206,7 @@ class _BoardViewState extends State<BoardView> {
                           ),
                         if (linkFrom != null)
                           Positioned(
-                            top: 10,
+                            top: 16,
                             left: 0,
                             right: 0,
                             child: IgnorePointer(
@@ -248,50 +270,47 @@ class _BoardViewState extends State<BoardView> {
             ),
           ),
           Positioned(
-            top: 0,
+            top: 2,
             left: 0,
             right: 0,
             child: Center(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: widget.onPlateTap,
-                child: SizedBox(
-                  width: 190,
-                  height: 36,
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: Container(
-                      width: 160,
-                      height: 22,
-                      margin: const EdgeInsets.only(top: 2),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0xFFE0BC63), Color(0xFFB98F38)],
+                child: Container(
+                  width: 170,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(4),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFFE0BC63), Color(0xFFB98F38)],
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                          color: Color(0x66000000),
+                          blurRadius: 4,
+                          offset: Offset(0, 2)),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          widget.board.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: kInk,
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold),
                         ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              widget.board.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  color: kInk,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          const Icon(Icons.arrow_drop_down,
-                              size: 18, color: kInk),
-                        ],
-                      ),
-                    ),
+                      const Icon(Icons.arrow_drop_down, size: 18, color: kInk),
+                    ],
                   ),
                 ),
               ),
