@@ -35,8 +35,10 @@ jobs:
       - name: Get packages
         run: flutter pub get
       - name: Build APK
-        run: flutter build apk --debug
+        run: flutter build apk --debug --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-debug.apk bourd-${{ github.run_number }}.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: bourd-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: bourd-build-${{ github.run_number }}
+          path: bourd-${{ github.run_number }}.apk
