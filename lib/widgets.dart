@@ -101,38 +101,6 @@ EdgeInsets shapePad(String s) {
   }
 }
 
-class StringPainter extends CustomPainter {
-  final List<List<Offset>> pairs;
-  StringPainter(this.pairs);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final shadow = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..color = const Color(0x40000000);
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round
-      ..color = kRed;
-    for (final p in pairs) {
-      final a = p[0];
-      final b = p[1];
-      final mid = Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2 + 26);
-      final path = Path()
-        ..moveTo(a.dx, a.dy)
-        ..quadraticBezierTo(mid.dx, mid.dy, b.dx, b.dy);
-      canvas.drawPath(path.shift(const Offset(0, 3)), shadow);
-      canvas.drawPath(path, line);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant StringPainter oldDelegate) => true;
-}
-
 class ShapeClipper extends CustomClipper<Path> {
   final String shape;
   ShapeClipper(this.shape);
@@ -261,7 +229,13 @@ class DecoPainter extends CustomPainter {
 class NoteCard extends StatelessWidget {
   final NoteData n;
   final bool linking;
-  const NoteCard({super.key, required this.n, required this.linking});
+  final void Function(int)? onCheck;
+  const NoteCard({
+    super.key,
+    required this.n,
+    required this.linking,
+    this.onCheck,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -275,6 +249,8 @@ class NoteCard extends StatelessWidget {
     final align = center ? CrossAxisAlignment.center : CrossAxisAlignment.start;
     final tAlign = center ? TextAlign.center : TextAlign.start;
     final label = whenLabel(n);
+    final isCheck = n.kind == 'check';
+    final doneCount = n.items.where((e) => e.done).length;
     final titleSize = fancy ? 14.0 : (n.hasTime ? 17.0 : 19.0);
 
     final column = Opacity(
@@ -304,10 +280,54 @@ class NoteCard extends StatelessWidget {
               fontWeight: FontWeight.bold,
               color: kInk,
               decoration:
-                  n.done ? TextDecoration.lineThrough : TextDecoration.none,
+                  n.done && !isCheck ? TextDecoration.lineThrough : TextDecoration.none,
             ),
           ),
-          if (n.hasTime && !fancy) ...[
+          if (isCheck) ...[
+            for (var i = 0; i < n.items.length && i < 8; i++)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onCheck == null ? null : () => onCheck!(i),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Row(
+                    children: [
+                      Icon(
+                        n.items[i].done
+                            ? Icons.check_box
+                            : Icons.check_box_outline_blank,
+                        size: 18,
+                        color: n.items[i].done ? const Color(0xFF2F5D3A) : kInk,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          n.items[i].text,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: kInk,
+                            decoration: n.items[i].done
+                                ? TextDecoration.lineThrough
+                                : TextDecoration.none,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (n.items.length > 8)
+              Text(ar('+${n.items.length - 8}'),
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF5A4630))),
+            const SizedBox(height: 6),
+            Text(
+              (n.items.isEmpty ? '' : ar('$doneCount/${n.items.length}')) +
+                  (n.hasTime ? ' · ${repeatName(n.repeat)}' : ''),
+              style: const TextStyle(fontSize: 12, color: Color(0xFF5A4630)),
+            ),
+          ] else if (n.hasTime && !fancy) ...[
             const SizedBox(height: 6),
             Text(
               repeatName(n.repeat),
