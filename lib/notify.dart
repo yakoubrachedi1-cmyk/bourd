@@ -16,8 +16,8 @@ Future<void> initNotifications() async {
       final String name = info is String ? info : info.identifier as String;
       tz.setLocalLocation(tz.getLocation(name));
     } catch (_) {}
-    const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    const settings = InitializationSettings( 
+      android: AndroidInitializationSettings('ic_notif'),
     );
     await notifPlugin.initialize(settings);
     final android = notifPlugin.resolvePlatformSpecificImplementation<
