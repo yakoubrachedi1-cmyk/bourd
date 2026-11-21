@@ -24,7 +24,7 @@ class _BoardViewState extends State<BoardView> {
   List<NoteData> get notes => widget.board.notes;
   List<List<String>> get links => widget.board.links;
 
-  double wOf(NoteData n) => noteW * n.scale;
+    double hOf(NoteData n) => (n.shape == 'round' ? 150.0 : noteH) * n.scale;
   double hOf(NoteData n) => noteH * n.scale;
 
   void fit(NoteData n) {
@@ -36,7 +36,7 @@ class _BoardViewState extends State<BoardView> {
 
   Future<void> addNote() async {
     final r = await showDialog<NoteData>(
-        context: context, builder: (_) => const AddDialog());
+        context: context, builder: (_) => const NoteDialog());
     if (r == null || !mounted) return;
     final rnd = math.Random();
     r.x = 30 + rnd.nextDouble() * math.max(0.0, cork.width - noteW - 60);
@@ -50,6 +50,23 @@ class _BoardViewState extends State<BoardView> {
     final a = await showNoteActions(context, n, () => setState(() => fit(n)));
     if (!mounted) return;
     save();
+     if (a == 'edit') {
+      final r = await showDialog<NoteData>(
+          context: context, builder: (_) => NoteDialog(initial: n));
+      if (r != null && mounted) {
+        setState(() {
+          n.title = r.title;
+          n.when = r.when;
+          n.repeat = r.repeat;
+          n.shape = r.shape;
+          n.color = r.color;
+          fit(n);
+        });
+        save();
+        scheduleNote(n);
+      }
+      return;
+    }
     if (a == 'done') {
       setState(() => n.done = !n.done);
       save();
