@@ -46,6 +46,7 @@ class NoteData {
   double scale;
   String shape;
   int? color;
+  bool hasTime;
   NoteData({
     required this.id,
     required this.title,
@@ -57,6 +58,7 @@ class NoteData {
     this.scale = 1.0,
     this.shape = 'paper',
     this.color,
+    this.hasTime = true,
   });
 
   Color get paper => color != null ? Color(color!) : paperFor(repeat);
@@ -72,6 +74,7 @@ class NoteData {
         'scale': scale,
         'shape': shape,
         'color': color,
+        'hasTime': hasTime,
       };
 
   factory NoteData.fromJson(Map<String, dynamic> j) => NoteData(
@@ -85,6 +88,7 @@ class NoteData {
         scale: (j['scale'] as num?)?.toDouble() ?? 1.0,
         shape: (j['shape'] as String?) ?? 'paper',
         color: j['color'] as int?,
+        hasTime: (j['hasTime'] as bool?) ?? true,
       );
 }
 
@@ -121,6 +125,7 @@ class BoardData {
 }
 
 String whenLabel(NoteData n) {
+  if (!n.hasTime) return '';
   final t = fmtTime(n.when);
   switch (n.repeat) {
     case 'daily':
