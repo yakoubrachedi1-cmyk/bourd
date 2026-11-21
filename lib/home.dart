@@ -96,64 +96,12 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<String?> askName(String title, String initial) {
-    final c = TextEditingController(text: initial);
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        backgroundColor: const Color(0xFFF4EBD0),
-        title: Text(title),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          style: const TextStyle(color: kInk, fontSize: 17),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-                backgroundColor: kRed, foregroundColor: Colors.white),
-            onPressed: () {
-              final t = c.text.trim();
-              if (t.isNotEmpty) Navigator.pop(ctx, t);
-            },
-            child: const Text('حفظ'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> boardMenu() async {
     final b = boards[current];
-    final a = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(b.name),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'new'),
-            child: const Text('لوحة جديدة'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'rename'),
-            child: const Text('إعادة تسمية اللوحة'),
-          ),
-          if (boards.length > 1)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, 'delete'),
-              child: const Text('حذف هذه اللوحة'),
-            ),
-        ],
-      ),
-    );
+    final a = await showBoardMenu(context, b.name, boards.length > 1);
     if (!mounted) return;
     if (a == 'new') {
-      final name = await askName('اسم اللوحة الجديدة', '');
+      final name = await showNameDialog(context, 'اسم اللوحة الجديدة', '');
       if (name == null || !mounted) return;
       setState(() {
         boards.add(BoardData(
@@ -163,30 +111,13 @@ class _HomeScreenState extends State<HomeScreen> {
       save();
       jumpSoon(current);
     } else if (a == 'rename') {
-      final name = await askName('اسم اللوحة', b.name);
+      final name = await showNameDialog(context, 'اسم اللوحة', b.name);
       if (name == null || !mounted) return;
       setState(() => b.name = name);
       save();
     } else if (a == 'delete') {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: const Color(0xFFF4EBD0),
-          title: Text('حذف «${b.name}» بكل ما فيها؟'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                  backgroundColor: kRed, foregroundColor: Colors.white),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('حذف'),
-            ),
-          ],
-        ),
-      );
+      final ok = await showConfirmDialog(
+          context, 'حذف «${b.name}» بكل ما فيها؟', 'حذف');
       if (ok != true || !mounted) return;
       for (final n in b.notes) {
         cancelNote(n);
@@ -203,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     if (!loaded) {
-      return const Scaffold(backgroundColor: Color(0xFF14100C));
+      return const Scaffold(backgroundColor: kWall);
     }
     return Scaffold(
       backgroundColor: kWall,
