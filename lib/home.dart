@@ -206,7 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return const Scaffold(backgroundColor: Color(0xFF14100C));
     }
     return Scaffold(
-      backgroundColor: const Color(0xFF14100C),
+      backgroundColor: kWall,
       body: Stack(
         children: [
           PageView.builder(
@@ -237,7 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           Positioned(
-            bottom: 23,
+            bottom: 8,
             left: 0,
             right: 0,
             child: IgnorePointer(
