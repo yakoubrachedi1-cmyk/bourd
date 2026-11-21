@@ -54,7 +54,7 @@ Future<void> scheduleNote(NoteData n) async {
   if (!notifReady) return;
   try {
     await notifPlugin.cancel(notifId(n.id));
-    if (n.done) return;
+    if (n.done || !n.hasTime) return;
     final when = nextFire(n);
     if (!when.isAfter(tz.TZDateTime.now(tz.local))) return;
     DateTimeComponents? match;
