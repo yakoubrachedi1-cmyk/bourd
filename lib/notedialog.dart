@@ -13,6 +13,7 @@ class _NoteDialogState extends State<NoteDialog> {
   late TimeOfDay time;
   late String repeat;
   late String shape;
+  late bool timed;
   int? color;
 
   @override
@@ -30,6 +31,7 @@ class _NoteDialogState extends State<NoteDialog> {
     repeat = i?.repeat ?? 'once';
     shape = i?.shape ?? 'paper';
     color = i?.color;
+    timed = i?.hasTime ?? true;
   }
 
   @override
@@ -60,11 +62,12 @@ class _NoteDialogState extends State<NoteDialog> {
         id: widget.initial?.id ?? '1234567890123456',
         title: ctrl.text.trim().isEmpty ? 'عنوان المهمة' : ctrl.text.trim(),
         when: when,
-        repeat: repeat,
+        repeat: timed ? repeat : 'once',
         x: 0,
         y: 0,
         shape: shape,
         color: color,
+        hasTime: timed,
       );
 
   void submit() {
@@ -76,15 +79,28 @@ class _NoteDialogState extends State<NoteDialog> {
       NoteData(
         id: i?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
         title: t,
-        when: when,
-        repeat: repeat,
+        when: timed ? when : DateTime.now(),
+        repeat: timed ? repeat : 'once',
         x: i?.x ?? 0,
         y: i?.y ?? 0,
         done: i?.done ?? false,
         scale: i?.scale ?? 1.0,
         shape: shape,
         color: color,
+        hasTime: timed,
       ),
+    );
+  }
+
+  Widget chip(String label, bool selected, VoidCallback onTap) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: kInk,
+      backgroundColor: kPaper,
+      labelStyle: TextStyle(color: selected ? kPaper : kInk),
+      onSelected: (_) => onTap(),
     );
   }
 
@@ -95,7 +111,7 @@ class _NoteDialogState extends State<NoteDialog> {
       side: const BorderSide(color: Color(0xFF8B7355)),
       minimumSize: const Size(0, 48),
     );
-    final cur = color != null ? Color(color!) : paperFor(repeat);
+    final cur = color != null ? Color(color!) : paperFor(timed ? repeat : 'once');
     return Dialog(
       backgroundColor: const Color(0xFFF4EBD0),
       insetPadding: const EdgeInsets.symmetric(horizontal: 70, vertical: 8),
@@ -131,43 +147,47 @@ class _NoteDialogState extends State<NoteDialog> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              style: outline,
-                              onPressed: pickDate,
-                              child: Text(
-                                  ar('${date.year}/${date.month}/${date.day}')),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: OutlinedButton(
-                              style: outline,
-                              onPressed: pickTime,
-                              child: Text(fmtTime(when)),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
                       Wrap(
                         spacing: 8,
                         children: [
-                          for (final r in ['once', 'daily', 'weekly', 'monthly'])
-                            ChoiceChip(
-                              label: Text(repeatName(r)),
-                              selected: repeat == r,
-                              showCheckmark: false,
-                              selectedColor: kInk,
-                              backgroundColor: kPaper,
-                              labelStyle:
-                                  TextStyle(color: repeat == r ? kPaper : kInk),
-                              onSelected: (_) => setState(() => repeat = r),
-                            ),
+                          chip('بموعد وتذكير', timed,
+                              () => setState(() => timed = true)),
+                          chip('بدون موعد', !timed,
+                              () => setState(() => timed = false)),
                         ],
                       ),
+                      if (timed) ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                style: outline,
+                                onPressed: pickDate,
+                                child: Text(ar(
+                                    '${date.year}/${date.month}/${date.day}')),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton(
+                                style: outline,
+                                onPressed: pickTime,
+                                child: Text(fmtTime(when)),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (final r in ['once', 'daily', 'weekly', 'monthly'])
+                              chip(repeatName(r), repeat == r,
+                                  () => setState(() => repeat = r)),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -177,34 +197,43 @@ class _NoteDialogState extends State<NoteDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Center(
-                        child: SizedBox(
-                          width: 110,
+                      SizedBox(
+                        height: 112,
+                        child: Center(
                           child: FittedBox(
                             child: NoteCard(n: preview(), linking: false),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (final s in kShapes)
-                            ChoiceChip(
-                              label: Text(shapeName(s),
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      color: shape == s ? kPaper : kInk)),
-                              selected: shape == s,
-                              showCheckmark: false,
-                              visualDensity: VisualDensity.compact,
-                              selectedColor: kInk,
-                              backgroundColor: kPaper,
-                              onSelected: (_) => setState(() => shape = s),
-                            ),
-                        ],
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 40,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            for (final s in kShapes)
+                              Padding(
+                                padding:
+                                    const EdgeInsetsDirectional.only(end: 6),
+                                child: ChoiceChip(
+                                  label: Text(
+                                    shapeName(s),
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: shape == s ? kPaper : kInk),
+                                  ),
+                                  selected: shape == s,
+                                  showCheckmark: false,
+                                  visualDensity: VisualDensity.compact,
+                                  selectedColor: kInk,
+                                  backgroundColor: kPaper,
+                                  onSelected: (_) => setState(() => shape = s),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
