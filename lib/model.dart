@@ -67,6 +67,8 @@ class NoteData {
   int nag;
   String kind;
   List<CheckItem> items;
+  double? pinX;
+  double? pinY;
   NoteData({
     required this.id,
     required this.title,
