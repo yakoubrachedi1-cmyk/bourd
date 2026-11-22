@@ -22,9 +22,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    pc.dispose();
     WidgetsBinding.instance.removeObserver(this);
     appReload = null;
+    pc.dispose();
     super.dispose();
   }
 
@@ -33,25 +33,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) reloadData();
   }
 
-  Future<void> reloadData() async {
-    final p = await SharedPreferences.getInstance();
-    await p.reload();
-    final s = p.getString('bourd_v2');
-    if (s == null) return;
-    try {
-      final j = jsonDecode(s) as Map<String, dynamic>;
-      final nb = (j['boards'] as List)
-          .map((e) => BoardData.fromJson(e as Map<String, dynamic>))
-          .toList();
-      if (nb.isEmpty || !mounted) return;
-      setState(() {
-        boards = nb;
-        if (current >= boards.length) current = boards.length - 1;
-      });
-    } catch (_) {}
-  }
-
-  Future<void> save() async {
+  Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     final s2 = p.getString('bourd_v2');
     final s1 = p.getString('bourd_v1');
@@ -85,6 +67,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         await scheduleNote(n);
       }
     }
+  }
+
+  Future<void> reloadData() async {
+    final p = await SharedPreferences.getInstance();
+    await p.reload();
+    final s = p.getString('bourd_v2');
+    if (s == null) return;
+    try {
+      final j = jsonDecode(s) as Map<String, dynamic>;
+      final nb = (j['boards'] as List)
+          .map((e) => BoardData.fromJson(e as Map<String, dynamic>))
+          .toList();
+      if (nb.isEmpty || !mounted) return;
+      setState(() {
+        boards = nb;
+        if (current >= boards.length) current = boards.length - 1;
+      });
+    } catch (_) {}
   }
 
   Future<void> save() async {
