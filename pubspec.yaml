@@ -11,5 +11,6 @@ dependencies:
   flutter_local_notifications: ^19.5.0
   timezone: ^0.10.0
   flutter_timezone: any
+  home_widget: any
 flutter:
   uses-material-design: true
