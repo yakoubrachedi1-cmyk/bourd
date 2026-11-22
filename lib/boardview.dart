@@ -412,8 +412,14 @@ class _BoardViewState extends State<BoardView> {
                                 n.y += d.focalPointDelta.dy;
                                 fit(n);
                               }),
-                              onScaleEnd: (_) => save(),
+                              onScaleEnd: (_) {
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  if (mounted) setState(() => fit(n));
+                                });
+                                save();
+                              },
                               child: SizedBox(
+                                key: keyFor(n.id),
                                 width: wOf(n),
                                 child: FittedBox(
                                   child: NoteCard(
