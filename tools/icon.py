@@ -98,3 +98,5 @@ with open(os.path.join(res, 'drawable', 'ic_notif.xml'), 'w') as f:
 os.makedirs(os.path.join(res, 'drawable-nodpi'), exist_ok=True)
 img.resize((192, 192), Image.LANCZOS).save(
     os.path.join(res, 'drawable-nodpi', 'ic_large.png'))
+import subprocess
+subprocess.run(['python3', 'tools/widget.py'], check=True)
