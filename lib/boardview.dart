@@ -201,7 +201,7 @@ class _BoardViewState extends State<BoardView> {
     final n = noteById(first ? l.a : l.b);
     if (n == null) return;
     final w = shapeW(n.shape);
-    final h = shapeH(n.shape);
+    final h = hOf(n) / n.scale;
     final cx = (first ? l.ax : l.bx) ?? w / 2;
     final cy = (first ? l.ay : l.by) ?? 2.0;
     final nx = (cx + delta.dx / n.scale).clamp(-12.0, w + 12.0).toDouble();
