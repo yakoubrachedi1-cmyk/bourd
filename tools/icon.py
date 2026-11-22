@@ -95,3 +95,6 @@ xml = '''<vector xmlns:android="http://schemas.android.com/apk/res/android"
 '''
 with open(os.path.join(res, 'drawable', 'ic_notif.xml'), 'w') as f:
     f.write(xml)
+os.makedirs(os.path.join(res, 'drawable-nodpi'), exist_ok=True)
+img.resize((192, 192), Image.LANCZOS).save(
+    os.path.join(res, 'drawable-nodpi', 'ic_large.png'))
