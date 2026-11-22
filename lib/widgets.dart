@@ -392,8 +392,8 @@ class NoteCard extends StatelessWidget {
               ),
             ),
             Positioned(
-              top: -6,
-              left: w / 2 - 8,
+              top: (n.pinY ?? 6.0) - 8,
+              left: (n.pinX ?? w / 2) - 8,
               child: Container(
                 width: 16,
                 height: 16,
