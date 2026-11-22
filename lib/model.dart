@@ -86,6 +86,8 @@ class NoteData {
     this.nag = 0,
     this.kind = 'note',
     this.items = const <CheckItem>[],
+    this.pinX,
+    this.pinY,
   });
 
   Color get paper => color != null ? Color(color!) : paperFor(repeat);
@@ -107,6 +109,8 @@ class NoteData {
         'nag': nag,
         'kind': kind,
         'items': items.map((e) => e.toJson()).toList(),
+        'pinX': pinX,
+        'pinY': pinY,
       };
 
   factory NoteData.fromJson(Map<String, dynamic> j) => NoteData(
@@ -127,6 +131,8 @@ class NoteData {
             .toList(),
         nag: (j['nag'] as int?) ?? 0,
         kind: (j['kind'] as String?) ?? 'note',
+        pinX: (j['pinX'] as num?)?.toDouble(),
+        pinY: (j['pinY'] as num?)?.toDouble(),
         items: ((j['items'] as List?) ?? const [])
             .map((e) => CheckItem.fromJson(e as Map<String, dynamic>))
             .toList(),
