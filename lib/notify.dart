@@ -3,22 +3,54 @@ part of 'main.dart';
 final FlutterLocalNotificationsPlugin notifPlugin =
     FlutterLocalNotificationsPlugin();
 bool notifReady = false;
-
-const NotificationDetails kNotifDetails = NotificationDetails(
-  android: AndroidNotificationDetails(
-    'bourd_tasks',
-    'تذكيرات المهام',
-    channelDescription: 'تذكير بالمهام في وقتها',
-    importance: Importance.max,
-    priority: Priority.high,
-    icon: 'ic_notif',
-    color: Color(0xFF8B5A2B),
-  ),
-);
+VoidCallback? appReload;
 
 int noteBase(String id) {
   final s = id.length > 6 ? id.substring(id.length - 6) : id;
   return int.tryParse(s) ?? 1;
+}
+
+String notifBody(NoteData n) {
+  final b = StringBuffer();
+  final lab = whenLabel(n);
+  if (lab.isNotEmpty) b.writeln(lab);
+  if (n.kind == 'check') {
+    final left = n.items.where((e) => !e.done).toList();
+    for (final it in left.take(6)) {
+      b.writeln('• ${it.text}');
+    }
+    if (left.length > 6) b.writeln(ar('+${left.length - 6}'));
+    b.write(ar('أُنجز ${n.items.length - left.length} من ${n.items.length}'));
+  } else {
+    b.write(repeatName(n.repeat));
+  }
+  return b.toString().trim();
+}
+
+NotificationDetails detailsFor(NoteData n) {
+  return NotificationDetails(
+    android: AndroidNotificationDetails(
+      'bourd_tasks',
+      'تذكيرات المهام',
+      channelDescription: 'تذكير بالمهام في وقتها',
+      importance: Importance.max,
+      priority: Priority.high,
+      icon: 'ic_notif',
+      color: const Color(0xFF8B5A2B),
+      largeIcon: const DrawableResourceAndroidBitmap('ic_large'),
+      subText: 'بورد',
+      styleInformation: BigTextStyleInformation(
+        notifBody(n),
+        contentTitle: n.title,
+        summaryText: 'بورد',
+      ),
+      actions: const <AndroidNotificationAction>[
+        AndroidNotificationAction('done', 'تم', cancelNotification: true),
+        AndroidNotificationAction('snooze', 'بعد ١٠ دقائق',
+            cancelNotification: true),
+      ],
+    ),
+  );
 }
 
 Future<void> initNotifications() async {
@@ -33,11 +65,94 @@ Future<void> initNotifications() async {
     const settings = InitializationSettings(
       android: AndroidInitializationSettings('ic_notif'),
     );
-    await notifPlugin.initialize(settings);
+    await notifPlugin.initialize(
+      settings,
+      onDidReceiveNotificationResponse: (r) async {
+        await handleNotifResponse(r);
+        appReload?.call();
+      },
+      onDidReceiveBackgroundNotificationResponse: notifTapBackground,
+    );
     final android = notifPlugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     await android?.requestNotificationsPermission();
     notifReady = true;
+  } catch (_) {}
+}
+
+@pragma('vm:entry-point')
+void notifTapBackground(NotificationResponse r) {
+  handleNotifResponse(r);
+}
+
+bool isNagSlot(int slot) {
+  if (slot >= 21 && slot <= 32) return true;
+  if (slot >= 101) {
+    final k = (slot - 100) % 20;
+    return k >= 1 && k <= 12;
+  }
+  return false;
+}
+
+Future<void> handleNotifResponse(NotificationResponse r) async {
+  final id = r.payload;
+  final act = r.actionId;
+  if (id == null || act == null || act.isEmpty) return;
+  try {
+    DartPluginRegistrant.ensureInitialized();
+  } catch (_) {}
+  try {
+    final p = await SharedPreferences.getInstance();
+    await p.reload();
+    final s = p.getString('bourd_v2');
+    if (s == null) return;
+    final j = jsonDecode(s) as Map<String, dynamic>;
+    final boards = (j['boards'] as List)
+        .map((e) => BoardData.fromJson(e as Map<String, dynamic>))
+        .toList();
+    NoteData? found;
+    for (final b in boards) {
+      for (final n in b.notes) {
+        if (n.id == id) found = n;
+      }
+    }
+    if (found == null) return;
+    final n = found;
+    final base = noteBase(id);
+    final pending = await notifPlugin.pendingNotificationRequests();
+    final once = n.repeat == 'once';
+    for (final q in pending) {
+      if (q.id ~/ 1000 != base) continue;
+      if ((act == 'done' && once) || isNagSlot(q.id % 1000)) {
+        await notifPlugin.cancel(q.id);
+      }
+    }
+    if (act == 'done') {
+      if (once) {
+        n.done = true;
+        for (final it in n.items) {
+          it.done = true;
+        }
+        await p.setString(
+          'bourd_v2',
+          jsonEncode({
+            'boards': boards.map((b) => b.toJson()).toList(),
+            'current': j['current'],
+          }),
+        );
+      }
+    } else if (act == 'snooze') {
+      final at = tz.TZDateTime.now(tz.UTC).add(const Duration(minutes: 10));
+      await notifPlugin.zonedSchedule(
+        base * 1000 + 990,
+        n.title,
+        notifBody(n),
+        at,
+        detailsFor(n),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        payload: id,
+      );
+    }
   } catch (_) {}
 }
 
@@ -82,18 +197,20 @@ Future<void> scheduleNote(NoteData n) async {
     if (n.done || !n.hasTime) return;
     final base = noteBase(n.id) * 1000;
     final now = tz.TZDateTime.now(tz.local);
-    const head = 'قضية تحتاج تحرّكًا';
+    final det = detailsFor(n);
+    final body = notifBody(n);
 
     Future<void> schedNag(int slot, tz.TZDateTime t) async {
       if (n.nag <= 0) return;
       for (var k = 1; k <= 12; k++) {
         await notifPlugin.zonedSchedule(
           base + slot + k,
-          head,
           n.title,
+          body,
           t.add(Duration(minutes: n.nag * k)),
-          kNotifDetails,
+          det,
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          payload: n.id,
         );
       }
     }
@@ -121,12 +238,13 @@ Future<void> scheduleNote(NoteData n) async {
       if (!e.value.isAfter(now)) continue;
       await notifPlugin.zonedSchedule(
         base + e.key,
-        head,
         n.title,
+        body,
         e.value,
-        kNotifDetails,
+        det,
         androidScheduleMode: AndroidScheduleMode.alarmClock,
         matchDateTimeComponents: match,
+        payload: n.id,
       );
       if (first == null || e.value.isBefore(first)) first = e.value;
     }
@@ -137,11 +255,12 @@ Future<void> scheduleNote(NoteData n) async {
       if (!t.isAfter(now)) continue;
       await notifPlugin.zonedSchedule(
         base + 100 + i * 20,
-        head,
         n.title,
+        body,
         t,
-        kNotifDetails,
+        det,
         androidScheduleMode: AndroidScheduleMode.alarmClock,
+        payload: n.id,
       );
       await schedNag(100 + i * 20, t);
     }
