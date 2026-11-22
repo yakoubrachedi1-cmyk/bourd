@@ -33,7 +33,27 @@ class _BoardViewState extends State<BoardView> {
   List<Stroke> get strokes => widget.board.strokes;
 
   double wOf(NoteData n) => shapeW(n.shape) * n.scale;
-  double hOf(NoteData n) => shapeH(n.shape) * n.scale;
+  final Map<String, GlobalKey> keys = {};
+  GlobalKey keyFor(String id) => keys.putIfAbsent(id, () => GlobalKey());
+
+  double hOf(NoteData n) {
+    final s = keys[n.id]?.currentContext?.size;
+    return s != null ? s.height : shapeH(n.shape) * n.scale;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || cork.width == 0) return;
+      setState(() {
+        for (final n in notes) {
+          fit(n);
+        }
+      });
+      save();
+    });
+  }
 
   NoteData? noteById(String id) {
     for (final n in notes) {
@@ -44,7 +64,7 @@ class _BoardViewState extends State<BoardView> {
 
   void fit(NoteData n) {
     n.x = n.x.clamp(0.0, math.max(0.0, cork.width - wOf(n))).toDouble();
-    n.y = n.y.clamp(16.0, math.max(16.0, cork.height - hOf(n))).toDouble();
+    n.y = n.y.clamp(6.0, math.max(6.0, cork.height - hOf(n))).toDouble();
   }
 
   Future<void> save() => widget.onChanged();
