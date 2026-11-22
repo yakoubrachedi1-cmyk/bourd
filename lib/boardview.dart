@@ -21,20 +21,22 @@ class _BoardViewState extends State<BoardView> {
   Cord? selCord;
   Size cork = Size.zero;
   double startScale = 1;
+  bool pinDrag = false;
   bool drawMode = false;
   String tool = 'free';
   int rgb = 0x2A2118;
   double pw = 4;
   double po = 1;
   Stroke? live;
+  final Map<String, GlobalKey> keys = {};
 
   List<NoteData> get notes => widget.board.notes;
   List<Cord> get links => widget.board.links;
   List<Stroke> get strokes => widget.board.strokes;
 
-  double wOf(NoteData n) => shapeW(n.shape) * n.scale;
-  final Map<String, GlobalKey> keys = {};
   GlobalKey keyFor(String id) => keys.putIfAbsent(id, () => GlobalKey());
+
+  double wOf(NoteData n) => shapeW(n.shape) * n.scale;
 
   double hOf(NoteData n) {
     final s = keys[n.id]?.currentContext?.size;
@@ -69,11 +71,25 @@ class _BoardViewState extends State<BoardView> {
 
   Future<void> save() => widget.onChanged();
 
-  Offset anchor(Cord l, NoteData n, bool first) {
-    final ax = first ? l.ax : l.bx;
-    final ay = first ? l.ay : l.by;
-    return Offset(n.x + (ax ?? shapeW(n.shape) / 2) * n.scale,
-        n.y + (ay ?? 2.0) * n.scale);
+  Offset pinOf(NoteData n) =>
+      Offset(n.pinX ?? shapeW(n.shape) / 2, n.pinY ?? 6.0);
+
+  Offset anchor(NoteData n) {
+    final p = pinOf(n);
+    return Offset(n.x + p.dx * n.scale, n.y + p.dy * n.scale);
+  }
+
+  void movePin(NoteData n, Offset delta) {
+    final w = shapeW(n.shape);
+    final h = hOf(n) / n.scale;
+    final cur = pinOf(n);
+    final nx = (cur.dx + delta.dx / n.scale).clamp(0.0, w).toDouble();
+    final ny = (cur.dy + delta.dy / n.scale).clamp(0.0, h).toDouble();
+    final path = ShapeClipper(n.shape).getClip(Size(w, h));
+    if (path.contains(Offset(nx, ny)) || !path.contains(cur)) {
+      n.pinX = nx;
+      n.pinY = ny;
+    }
   }
 
   Future<void> addNote() async {
@@ -97,6 +113,10 @@ class _BoardViewState extends State<BoardView> {
           MaterialPageRoute(builder: (_) => NoteEditor(initial: n)));
       if (r != null && mounted) {
         setState(() {
+          if (n.shape != r.shape) {
+            n.pinX = null;
+            n.pinY = null;
+          }
           n.title = r.title;
           n.when = r.when;
           n.repeat = r.repeat;
@@ -184,8 +204,8 @@ class _BoardViewState extends State<BoardView> {
       final a = noteById(l.a);
       final b = noteById(l.b);
       if (a == null || b == null) continue;
-      final pa = anchor(l, a, true);
-      final pb = anchor(l, b, false);
+      final pa = anchor(a);
+      final pb = anchor(b);
       for (var i = 0; i <= 24; i++) {
         final d = (stringPoint(pa, pb, i / 24) - p).distance;
         if (d < bd) {
@@ -197,39 +217,9 @@ class _BoardViewState extends State<BoardView> {
     setState(() => selCord = best);
   }
 
-  void moveAnchor(Cord l, bool first, Offset delta) {
-    final n = noteById(first ? l.a : l.b);
-    if (n == null) return;
-    final w = shapeW(n.shape);
-    final h = hOf(n) / n.scale;
-    final cx = (first ? l.ax : l.bx) ?? w / 2;
-    final cy = (first ? l.ay : l.by) ?? 2.0;
-    final nx = (cx + delta.dx / n.scale).clamp(-12.0, w + 12.0).toDouble();
-    final ny = (cy + delta.dy / n.scale).clamp(-12.0, h + 12.0).toDouble();
-    setState(() {
-      if (first) {
-        l.ax = nx;
-        l.ay = ny;
-      } else {
-        l.bx = nx;
-        l.by = ny;
-      }
-    });
-  }
-
   void cycleColor(Cord l) {
     final i = kStringColors.indexOf(l.color);
     setState(() => l.color = kStringColors[(i + 1) % kStringColors.length]);
-    save();
-  }
-
-  void resetAnchors(Cord l) {
-    setState(() {
-      l.ax = null;
-      l.ay = null;
-      l.bx = null;
-      l.by = null;
-    });
     save();
   }
 
@@ -285,31 +275,6 @@ class _BoardViewState extends State<BoardView> {
     }
   }
 
-  Widget handle(Cord l, bool first, Offset p) => Positioned(
-        left: p.dx - 20,
-        top: p.dy - 20,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanUpdate: (d) => moveAnchor(l, first, d.delta),
-          onPanEnd: (_) => save(),
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Center(
-              child: Container(
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF1E6BB8),
-                  border: Border.all(color: Colors.white, width: 2),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     final specs = <StringSpec>[];
@@ -317,20 +282,11 @@ class _BoardViewState extends State<BoardView> {
       final a = noteById(l.a);
       final b = noteById(l.b);
       if (a != null && b != null) {
-        specs.add(StringSpec(anchor(l, a, true), anchor(l, b, false),
-            Color(l.color), identical(l, selCord)));
+        specs.add(StringSpec(
+            anchor(a), anchor(b), Color(l.color), identical(l, selCord)));
       }
     }
-    final handles = <Widget>[];
     final sel = selCord;
-    if (sel != null && !drawMode) {
-      final a = noteById(sel.a);
-      final b = noteById(sel.b);
-      if (a != null && b != null) {
-        handles.add(handle(sel, true, anchor(sel, a, true)));
-        handles.add(handle(sel, false, anchor(sel, b, false)));
-      }
-    }
     final open = notes.where((n) => !n.done).length;
 
     return Padding(
@@ -386,11 +342,6 @@ class _BoardViewState extends State<BoardView> {
                                 painter: StrokePainter(strokes, live)),
                           ),
                         ),
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: CustomPaint(painter: StringPainter(specs)),
-                          ),
-                        ),
                         for (final n in notes)
                           Positioned(
                             left: n.x,
@@ -401,8 +352,18 @@ class _BoardViewState extends State<BoardView> {
                                 HapticFeedback.mediumImpact();
                                 setState(() => linkFrom = n.id);
                               },
-                              onScaleStart: (_) => startScale = n.scale,
+                              onScaleStart: (d) {
+                                startScale = n.scale;
+                                pinDrag = (d.localFocalPoint -
+                                            pinOf(n) * n.scale)
+                                        .distance <
+                                    24;
+                              },
                               onScaleUpdate: (d) => setState(() {
+                                if (pinDrag) {
+                                  movePin(n, d.focalPointDelta);
+                                  return;
+                                }
                                 if (d.pointerCount > 1) {
                                   n.scale = (startScale * d.scale)
                                       .clamp(0.7, 1.8)
@@ -413,7 +374,9 @@ class _BoardViewState extends State<BoardView> {
                                 fit(n);
                               }),
                               onScaleEnd: (_) {
-                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                pinDrag = false;
+                                WidgetsBinding.instance
+                                    .addPostFrameCallback((_) {
                                   if (mounted) setState(() => fit(n));
                                 });
                                 save();
@@ -431,7 +394,11 @@ class _BoardViewState extends State<BoardView> {
                               ),
                             ),
                           ),
-                        ...handles,
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(painter: StringPainter(specs)),
+                          ),
+                        ),
                         if (!drawMode && notes.length < 2)
                           Positioned(
                             left: 90,
@@ -441,7 +408,7 @@ class _BoardViewState extends State<BoardView> {
                               child: Text(
                                 notes.isEmpty
                                     ? 'اضغط + لتعليق أول قضية. اضغط مطولًا على بطاقة لربطها بخيط مع بطاقة أخرى.'
-                                    : 'اضغط مطولًا على بطاقة ثم اضغط بطاقة أخرى لربطهما بخيط. واضغط على الخيط لتحريك طرفيه.',
+                                    : 'اضغط مطولًا على بطاقة ثم اضغط بطاقة أخرى لربطهما بخيط. واسحب الدبوس الأحمر لتغيير بداية الخيط.',
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(color: kInk, fontSize: 14),
                               ),
@@ -484,12 +451,6 @@ class _BoardViewState extends State<BoardView> {
                                       onPressed: () => cycleColor(sel),
                                       icon: Icon(Icons.palette_outlined,
                                           color: Color(sel.color)),
-                                    ),
-                                    IconButton(
-                                      tooltip: 'إعادة الطرفين',
-                                      onPressed: () => resetAnchors(sel),
-                                      icon: const Icon(Icons.restart_alt,
-                                          color: kInk),
                                     ),
                                     IconButton(
                                       tooltip: 'حذف الخيط',
@@ -596,8 +557,7 @@ class _BoardViewState extends State<BoardView> {
                                   ? const Color(0xFF1E6BB8)
                                   : const Color(0xFF3B4A55),
                               elevation: 4,
-                              shape: const CircleBorder(
-                                  side: BorderSide(color: kPaper, width: 2)),
+                              shape: const CircleBorder(side: BorderSide(color: kPaper, width: 2)),
                               child: InkWell(
                                 customBorder: const CircleBorder(),
                                 onTap: () => setState(() {
@@ -677,4 +637,4 @@ class _BoardViewState extends State<BoardView> {
     );
   }
 }
-      
+           
