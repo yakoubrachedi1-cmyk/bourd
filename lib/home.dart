@@ -36,8 +36,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> save() async {
-    scheduleWidgetRefresh(boards.isEmpty ? null : boards[current < boards.length ? current : 0]);
+  Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     final s2 = p.getString('bourd_v2');
     final s1 = p.getString('bourd_v1');
@@ -93,6 +92,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> save() async {
+    scheduleWidgetRefresh(
+        boards.isEmpty ? null : boards[current < boards.length ? current : 0]);
     final p = await SharedPreferences.getInstance();
     await p.setString(
       'bourd_v2',
