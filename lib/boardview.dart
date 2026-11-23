@@ -328,6 +328,7 @@ class _BoardViewState extends State<BoardView> {
                 child: ClipRect(
                   child: LayoutBuilder(builder: (context, c) {
                     cork = Size(c.maxWidth, c.maxHeight);
+                    corkSizeLast = cork;
                     return Stack(
                       children: [
                         Positioned.fill(
