@@ -31,9 +31,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) reloadData();
+    if (state == AppLifecycleState.paused && boards.isNotEmpty) {
+      refreshWidgetNow(boards[current < boards.length ? current : 0]);
+    }
   }
 
-  Future<void> load() async {
+  Future<void> save() async {
+    scheduleWidgetRefresh(boards.isEmpty ? null : boards[current < boards.length ? current : 0]);
     final p = await SharedPreferences.getInstance();
     final s2 = p.getString('bourd_v2');
     final s1 = p.getString('bourd_v1');
@@ -61,6 +65,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     pc.dispose();
     pc = PageController(initialPage: current);
     if (mounted) setState(() => loaded = true);
+    scheduleWidgetRefresh(boards[current]);
     await initNotifications();
     for (final b in boards) {
       for (final n in b.notes) {
