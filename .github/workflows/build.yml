@@ -51,6 +51,12 @@ jobs:
         run: flutter build apk --debug --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
       - name: Rename APK
         run: cp build/app/outputs/flutter-apk/app-debug.apk bourd-${{ github.run_number }}.apk
+      - name: Check APK
+        run: |
+          unzip -tq bourd-${{ github.run_number }}.apk
+          AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1)
+          $AAPT dump badging bourd-${{ github.run_number }}.apk | head -30
+          $AAPT dump xmltree bourd-${{ github.run_number }}.apk --file AndroidManifest.xml | grep -n -i -E "receiver|exported|widget" | head -40
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
