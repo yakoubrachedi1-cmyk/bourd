@@ -18,7 +18,7 @@ Future<void> refreshWidgetNow(BoardData b) async {
     final path = await HomeWidget.renderFlutterWidget(
       BoardSnapshot(board: b, cork: cs),
       key: 'board_img',
-      logicalSize: Size(cs.width + 60, cs.height + 68),
+      logicalSize: Size(cs.width + 48, cs.height + 48),
       pixelRatio: 1.2,
     );
     if (path is String) {
@@ -61,12 +61,12 @@ class BoardSnapshot extends StatelessWidget {
       child: Theme(
         data: ThemeData(useMaterial3: true),
         child: Material(
-          color: kWall,
+          type: MaterialType.transparency,
           child: SizedBox(
-            width: cork.width + 60,
-            height: cork.height + 68,
+            width: cork.width + 48,
+            height: cork.height + 48,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+              padding: const EdgeInsets.all(8),
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -83,13 +83,12 @@ class BoardSnapshot extends StatelessWidget {
                           ],
                           stops: [0.0, 0.55, 1.0],
                         ),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(24),
                         boxShadow: const [
                           BoxShadow(
-                            color: Color(0x80000000),
-                            blurRadius: 34,
-                            spreadRadius: -2,
-                            offset: Offset(0, 16),
+                            color: Color(0x66000000),
+                            blurRadius: 10,
+                            offset: Offset(0, 3),
                           ),
                         ],
                       ),
@@ -99,10 +98,12 @@ class BoardSnapshot extends StatelessWidget {
                             colors: [Color(0xFFC39466), Color(0xFFA47649)],
                             radius: 1.0,
                           ),
+                          borderRadius: BorderRadius.circular(10),
                           border:
                               Border.all(color: const Color(0xFF2E1B0C), width: 2),
                         ),
-                        child: ClipRect(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
                           child: Stack(
                             children: [
                               Positioned.fill(
@@ -139,7 +140,7 @@ class BoardSnapshot extends StatelessWidget {
                         height: 24,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(6),
                           gradient: const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
