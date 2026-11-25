@@ -77,9 +77,9 @@ with open(os.path.join(res, 'layout', 'board_widget.xml'), 'w') as f:
 
 INFO = """<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="250dp"
+    android:minWidth="320dp"
     android:minHeight="110dp"
-    android:targetCellWidth="4"
+    android:targetCellWidth="5"
     android:targetCellHeight="2"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/board_widget"
