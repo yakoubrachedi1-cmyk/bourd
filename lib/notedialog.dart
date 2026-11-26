@@ -154,7 +154,6 @@ class _NoteEditorState extends State<NoteEditor> {
       image: image,
       nag: timed ? nag : 0,
       kind: kind,
-      items: isCheck ? items : <CheckItem>[],
     );
   }
 
