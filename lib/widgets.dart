@@ -259,6 +259,19 @@ class NoteCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: align,
         children: [
+          if (n.image != null && imagesDir.isNotEmpty && !fancy) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: Image.file(
+                File('$imagesDir/${n.image}'),
+                height: 80,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (c, e, st) => const SizedBox.shrink(),
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
           if (label.isNotEmpty && s != 'star') ...[
             Text(
               label,
