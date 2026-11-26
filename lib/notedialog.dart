@@ -21,6 +21,7 @@ class _NoteEditorState extends State<NoteEditor> {
   late List<DateTime> extra;
   late List<CheckItem> items;
   int? color;
+  String? image;
 
   @override
   void initState() {
@@ -37,6 +38,7 @@ class _NoteEditorState extends State<NoteEditor> {
     repeat = i?.repeat ?? 'once';
     shape = i?.shape ?? 'paper';
     color = i?.color;
+    image = i?.image;
     timed = i?.hasTime ?? true;
     kind = i?.kind ?? 'note';
     nag = i?.nag ?? 0;
@@ -83,6 +85,19 @@ class _NoteEditorState extends State<NoteEditor> {
     final t = await showTimePicker(context: context, initialTime: time);
     if (t == null) return;
     setState(() => extra.add(DateTime(d.year, d.month, d.day, t.hour, t.minute)));
+  }
+
+  Future<void> pickImage() async {
+    try {
+      final x = await ImagePicker().pickImage(
+          source: ImageSource.gallery, maxWidth: 1000, imageQuality: 85);
+      if (x == null) return;
+      final dir = await getApplicationDocumentsDirectory();
+      imagesDir = dir.path;
+      final name = 'img_${DateTime.now().microsecondsSinceEpoch}.jpg';
+      await File(x.path).copy('${dir.path}/$name');
+      if (mounted) setState(() => image = name);
+    } catch (_) {}
   }
 
   void addItem() {
@@ -135,7 +150,8 @@ class _NoteEditorState extends State<NoteEditor> {
       color: color,
       hasTime: timed,
       days: dd,
-      extra: timed ? List<DateTime>.from(extra) : <DateTime>[],
+      items: isCheck ? items : <CheckItem>[],
+      image: image,
       nag: timed ? nag : 0,
       kind: kind,
       items: isCheck ? items : <CheckItem>[],
@@ -208,6 +224,25 @@ class _NoteEditorState extends State<NoteEditor> {
           style: const TextStyle(color: kInk, fontSize: 17),
           onChanged: (_) => setState(() {}),
           decoration: deco.copyWith(hintText: 'ما المطلوب؟ مثال: موعد مع الطبيب'),
+        ),
+        label('صورة (اختياري)'),
+        Row(
+          children: [
+            OutlinedButton.icon(
+              style: outline,
+              onPressed: pickImage,
+              icon: const Icon(Icons.image_outlined),
+              label: Text(image == null ? 'اختيار صورة' : 'تغيير الصورة'),
+            ),
+            if (image != null) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'إزالة الصورة',
+                onPressed: () => setState(() => image = null),
+                icon: const Icon(Icons.delete_outline, color: kRed),
+              ),
+            ],
+          ],
         ),
         if (isCheck) ...[
           label('المهام داخل البطاقة'),
