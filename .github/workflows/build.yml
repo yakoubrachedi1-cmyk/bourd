@@ -57,6 +57,14 @@ jobs:
           AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1)
           $AAPT dump badging bourd-${{ github.run_number }}.apk | head -30
           $AAPT dump xmltree bourd-${{ github.run_number }}.apk --file AndroidManifest.xml | grep -n -i -E "receiver|exported|widget" | head -40
+      - name: Check APK
+        run: |
+          APK=bourd-${{ github.run_number }}.apk
+          unzip -tq "$APK"
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/apksigner verify --verbose --print-certs "$APK" | head -20
+          $BT/aapt2 dump badging "$APK" | head -15
+          $BT/aapt2 dump xmltree "$APK" --file AndroidManifest.xml | grep -n -i -E "receiver|exported|label|minSdk|targetSdk" | head -40
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
