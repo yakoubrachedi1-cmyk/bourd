@@ -89,6 +89,7 @@ class NoteData {
     this.items = const <CheckItem>[],
     this.pinX,
     this.pinY,
+    this.image,
   });
 
   Color get paper => color != null ? Color(color!) : paperFor(repeat);
