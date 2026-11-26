@@ -12,5 +12,7 @@ dependencies:
   timezone: ^0.10.0
   flutter_timezone: any
   home_widget: any
+  image_picker: any
+  path_provider: any
 flutter:
   uses-material-design: true
