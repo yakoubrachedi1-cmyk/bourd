@@ -69,6 +69,7 @@ class NoteData {
   List<CheckItem> items;
   double? pinX;
   double? pinY;
+  String? image;
   NoteData({
     required this.id,
     required this.title,
@@ -111,6 +112,7 @@ class NoteData {
         'items': items.map((e) => e.toJson()).toList(),
         'pinX': pinX,
         'pinY': pinY,
+        'image': image,
       };
 
   factory NoteData.fromJson(Map<String, dynamic> j) => NoteData(
@@ -133,6 +135,7 @@ class NoteData {
         kind: (j['kind'] as String?) ?? 'note',
         pinX: (j['pinX'] as num?)?.toDouble(),
         pinY: (j['pinY'] as num?)?.toDouble(),
+        image: j['image'] as String?,
         items: ((j['items'] as List?) ?? const [])
             .map((e) => CheckItem.fromJson(e as Map<String, dynamic>))
             .toList(),
