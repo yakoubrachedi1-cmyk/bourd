@@ -128,6 +128,7 @@ class _BoardViewState extends State<BoardView> {
           n.nag = r.nag;
           n.kind = r.kind;
           n.items = r.items;
+          n.image = r.image;
           n.done = r.done;
           fit(n);
         });
